@@ -59,12 +59,12 @@ def search():
         if movie:
             return render_template("movie.html", movie=movie)
         return render_template(
-            "results.html", query=query, mode=mode, movies=[], error=library.last_error
+            "results.html", query=query, movies=[], error=library.last_error
         )
 
     movies = library.search_by_keyword(query)
     return render_template(
-        "results.html", query=query, mode="keyword", movies=movies, error=library.last_error
+        "results.html", query=query, movies=movies, error=library.last_error
     )
 
 

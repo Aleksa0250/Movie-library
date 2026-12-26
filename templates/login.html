@@ -5,28 +5,24 @@
   <h1 class="page-title">Log in</h1>
   <p class="page-sub">Open your personal movie collection.</p>
 
-  <form class="auth-form" method="post" novalidate>
+  <form class="auth-form" action="/login" method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
     <div class="field">
       <label for="identifier">Username or email</label>
-      <input id="identifier" name="identifier" type="text" value="{{ request.form.identifier }}"
-             autocomplete="username" required
-             aria-invalid="{{ 'true' if errors.identifier else 'false' }}"{% if errors.identifier %} aria-describedby="identifier-error"{% endif %}>
-      {% if errors.identifier %}<p class="field-error" id="identifier-error">{{ errors.identifier }}</p>{% endif %}
+      <input id="identifier" name="identifier" type="text" value="{{ request.form.identifier }}" required>
+      {% if errors.identifier %}<p class="field-error">{{ errors.identifier }}</p>{% endif %}
     </div>
 
     <div class="field">
       <label for="password">Password</label>
-      <input id="password" name="password" type="password"
-             autocomplete="current-password" required
-             aria-invalid="{{ 'true' if errors.password else 'false' }}"{% if errors.password %} aria-describedby="password-error"{% endif %}>
-      {% if errors.password %}<p class="field-error" id="password-error">{{ errors.password }}</p>{% endif %}
+      <input id="password" name="password" type="password" required>
+      {% if errors.password %}<p class="field-error">{{ errors.password }}</p>{% endif %}
     </div>
 
     <button type="submit" class="btn btn-primary">Log in</button>
   </form>
 
-  <p class="auth-switch">New here? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
+  <p class="auth-switch">New here? <a href="/register">Create an account</a></p>
 </section>
 {% endblock %}

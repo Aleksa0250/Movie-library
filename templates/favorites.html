@@ -1,5 +1,4 @@
 {% extends "base.html" %}
-{% from "_macros.html" import poster %}
 {% block title %}My Favorites · Movie Library{% endblock %}
 {% block content %}
 <section class="page">
@@ -10,20 +9,24 @@
     <ul class="grid">
       {% for m in movies %}
       <li class="card">
-        <a class="card-link" href="{{ url_for('movie_detail', imdb_id=m.imdb_id) }}">
+        <a class="card-link" href="/movie/{{ m.imdb_id }}">
           <span class="card-art">
-            {{ poster(m.poster, m.title, "lg") }}
-            <span class="badge"><span class="sr-only">IMDb rating </span>{{ m.rating if m.rating and m.rating != "N/A" else "–" }}</span>
+            {% if m.poster != "N/A" %}
+              <img class="poster poster-lg" src="{{ m.poster }}" alt="{{ m.title }}">
+            {% else %}
+              <div class="poster poster-lg poster-empty"><span>{{ m.title[0] }}</span></div>
+            {% endif %}
+            <span class="badge">{{ m.rating }}</span>
           </span>
           <span class="card-body">
             <span class="card-title">{{ m.title }}</span>
-            <span class="card-meta">{{ m.year }}{% if m.genre and m.genre != "N/A" %}, {{ m.genre }}{% endif %}</span>
+            <span class="card-meta">{{ m.year }}, {{ m.genre }}</span>
           </span>
         </a>
-        <form class="card-remove" action="{{ url_for('remove_favorite') }}" method="post">
+        <form class="card-remove" action="/favorites/remove" method="post">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="imdb_id" value="{{ m.imdb_id }}">
-          <button type="submit" class="btn btn-quiet" aria-label="Remove {{ m.title }} from favorites">Remove</button>
+          <button type="submit" class="btn btn-quiet">Remove</button>
         </form>
       </li>
       {% endfor %}
@@ -32,7 +35,7 @@
     <div class="empty">
       <p><strong>No favorites yet.</strong></p>
       <p>Search for a movie and save it here.</p>
-      <a class="btn btn-primary" href="{{ url_for('index') }}">Search movies</a>
+      <a class="btn btn-primary" href="/">Search movies</a>
     </div>
   {% endif %}
 </section>

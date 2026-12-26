@@ -3,43 +3,36 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#1a1744">
   <title>{% block title %}Movie Library{% endblock %}</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link href="/static/style.css" rel="stylesheet">
 </head>
 <body>
-  <a class="skip" href="#main">Skip to content</a>
-
   <header class="bar">
-    <a class="wordmark" href="{{ url_for('index') }}">
-      <svg class="logo" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="3" width="20" height="18" rx="4" fill="currentColor"/><path d="M10 8.5v7l6-3.5z" fill="#1a1744"/></svg>
+    <a class="wordmark" href="/">
+      <svg class="logo" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="4" fill="currentColor"/><path d="M10 8.5v7l6-3.5z" fill="#1a1744"/></svg>
       <span>Movie Library</span>
     </a>
-    <nav aria-label="Main">
-      <a href="{{ url_for('index') }}"{% if request.endpoint in ('index', 'search', 'movie_detail') %} aria-current="page"{% endif %}>Search</a>
+    <nav>
+      <a href="/">Search</a>
       {% if session.user_id %}
-        <a href="{{ url_for('favorites_page') }}"{% if request.endpoint == 'favorites_page' %} aria-current="page"{% endif %}>My Favorites <span class="count">{{ favorites_count }}</span></a>
-        <span class="user"><span class="sr-only">Logged in as </span>{{ session.username }}</span>
-        <form action="{{ url_for('auth.logout') }}" method="post">
+        <a href="/favorites">My Favorites <span class="count">{{ favorites_count }}</span></a>
+        <span class="user">{{ session.username }}</span>
+        <form action="/logout" method="post">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="nav-button">Logout</button>
         </form>
       {% else %}
-        <a href="{{ url_for('auth.login') }}"{% if request.endpoint == 'auth.login' %} aria-current="page"{% endif %}>Login</a>
-        <a class="nav-cta" href="{{ url_for('auth.register') }}"{% if request.endpoint == 'auth.register' %} aria-current="page"{% endif %}>Register</a>
+        <a href="/login">Login</a>
+        <a class="nav-cta" href="/register">Register</a>
       {% endif %}
     </nav>
   </header>
 
-  <main id="main">
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% for category, message in messages %}
-        <p class="notice notice-{{ category }}" role="status">{{ message }}</p>
-      {% endfor %}
-    {% endwith %}
+  <main>
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <p class="notice notice-{{ category }}">{{ message }}</p>
+    {% endfor %}
 
     {% block content %}{% endblock %}
   </main>

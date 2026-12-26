@@ -5,46 +5,38 @@
   <h1 class="page-title">Create an account</h1>
   <p class="page-sub">Save movies to a collection only you can see.</p>
 
-  <form class="auth-form" method="post" novalidate>
+  <form class="auth-form" action="/register" method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
     <div class="field">
       <label for="username">Username</label>
-      <input id="username" name="username" type="text" value="{{ request.form.username }}"
-             autocomplete="username" minlength="3" maxlength="30" required
-             aria-invalid="{{ 'true' if errors.username else 'false' }}" aria-describedby="username-hint{% if errors.username %} username-error{% endif %}">
-      <p class="field-hint" id="username-hint">3 to 30 letters, numbers, dots, dashes or underscores.</p>
-      {% if errors.username %}<p class="field-error" id="username-error">{{ errors.username }}</p>{% endif %}
+      <input id="username" name="username" type="text" value="{{ request.form.username }}" required>
+      <p class="field-hint">3 to 30 letters, numbers, dots, dashes or underscores.</p>
+      {% if errors.username %}<p class="field-error">{{ errors.username }}</p>{% endif %}
     </div>
 
     <div class="field">
       <label for="email">Email</label>
-      <input id="email" name="email" type="email" value="{{ request.form.email }}"
-             autocomplete="email" maxlength="254" required
-             aria-invalid="{{ 'true' if errors.email else 'false' }}"{% if errors.email %} aria-describedby="email-error"{% endif %}>
-      {% if errors.email %}<p class="field-error" id="email-error">{{ errors.email }}</p>{% endif %}
+      <input id="email" name="email" type="email" value="{{ request.form.email }}" required>
+      {% if errors.email %}<p class="field-error">{{ errors.email }}</p>{% endif %}
     </div>
 
     <div class="field">
       <label for="password">Password</label>
-      <input id="password" name="password" type="password"
-             autocomplete="new-password" minlength="8" maxlength="128" required
-             aria-invalid="{{ 'true' if errors.password else 'false' }}" aria-describedby="password-hint{% if errors.password %} password-error{% endif %}">
-      <p class="field-hint" id="password-hint">At least 8 characters.</p>
-      {% if errors.password %}<p class="field-error" id="password-error">{{ errors.password }}</p>{% endif %}
+      <input id="password" name="password" type="password" required>
+      <p class="field-hint">At least 8 characters.</p>
+      {% if errors.password %}<p class="field-error">{{ errors.password }}</p>{% endif %}
     </div>
 
     <div class="field">
       <label for="confirm_password">Confirm password</label>
-      <input id="confirm_password" name="confirm_password" type="password"
-             autocomplete="new-password" required
-             aria-invalid="{{ 'true' if errors.confirm_password else 'false' }}"{% if errors.confirm_password %} aria-describedby="confirm_password-error"{% endif %}>
-      {% if errors.confirm_password %}<p class="field-error" id="confirm_password-error">{{ errors.confirm_password }}</p>{% endif %}
+      <input id="confirm_password" name="confirm_password" type="password" required>
+      {% if errors.confirm_password %}<p class="field-error">{{ errors.confirm_password }}</p>{% endif %}
     </div>
 
     <button type="submit" class="btn btn-primary">Create account</button>
   </form>
 
-  <p class="auth-switch">Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+  <p class="auth-switch">Already have an account? <a href="/login">Log in</a></p>
 </section>
 {% endblock %}

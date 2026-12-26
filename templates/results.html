@@ -1,17 +1,20 @@
 {% extends "base.html" %}
-{% from "_macros.html" import poster %}
 {% block title %}{{ query }} · Movie Library{% endblock %}
 {% block content %}
 <section class="page">
-  <h1 class="page-title">{% if movies %}{{ movies|length }} {{ "result" if movies|length == 1 else "results" }} for “{{ query }}”{% else %}Results for “{{ query }}”{% endif %}</h1>
+  <h1 class="page-title">Results for “{{ query }}”</h1>
 
   {% if movies %}
     <ul class="grid">
       {% for m in movies %}
       <li class="card">
-        <a class="card-link" href="{{ url_for('movie_detail', imdb_id=m.imdbID) }}">
+        <a class="card-link" href="/movie/{{ m.imdbID }}">
           <span class="card-art">
-            {{ poster(m.Poster, m.Title, "lg") }}
+            {% if m.Poster != "N/A" %}
+              <img class="poster poster-lg" src="{{ m.Poster }}" alt="{{ m.Title }}">
+            {% else %}
+              <div class="poster poster-lg poster-empty"><span>{{ m.Title[0] }}</span></div>
+            {% endif %}
             <span class="chip">{{ m.Type|capitalize }}</span>
             {% if m.imdbID in saved_ids %}<span class="badge badge-saved">Saved</span>{% endif %}
           </span>
@@ -26,8 +29,8 @@
   {% else %}
     <div class="empty">
       <p><strong>{{ error or "Nothing found." }}</strong></p>
-      <p>Check the spelling, or {% if mode == "title" %}switch to “Words in the title” to see partial matches{% else %}try fewer words{% endif %}.</p>
-      <a class="btn btn-primary" href="{{ url_for('index') }}">Search again</a>
+      <p>Check the spelling or try fewer words.</p>
+      <a class="btn btn-primary" href="/">Search again</a>
     </div>
   {% endif %}
 </section>
