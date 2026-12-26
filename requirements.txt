@@ -1,4 +1,12 @@
-Flask
-requests
-python-dotenv
-gunicorn
+Flask==3.1.2
+Flask-Login==0.6.3
+Flask-Migrate==4.1.0
+Flask-SQLAlchemy==3.1.1
+Flask-WTF==1.3.0
+SQLAlchemy==2.1.10
+email-validator==2.4.0
+gunicorn==27.0.1
+psycopg[binary]==3.3.11
+python-dotenv==1.0.1
+requests==2.32.3
+truststore==0.10.4; sys_platform == "win32"

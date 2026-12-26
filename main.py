@@ -1,72 +1,39 @@
-import os
+"""Terminal version of Movie Library. Favorites are kept in a local JSON file."""
+
 import json
-import requests
+import os
+
 from dotenv import load_dotenv
+
+from omdb import OmdbClient, OmdbError
 
 load_dotenv()
 FAVORITES_FILE = "favorite_movies.json"
 API_KEY = os.getenv("OMDB_API_KEY")
-BASE_URL = "https://www.omdbapi.com/"
 
 
 class MovieLibrary:
     def __init__(self, api_key):
         if not api_key:
             raise ValueError("API key was not found!")
-        self.api_key = api_key
+        self.omdb = OmdbClient(api_key)
         self.favorites = self.load_favorites()
-        self.last_error = None  # lets the web UI show why a request failed
 
     def load_favorites(self):
-        if os.path.exists(FAVORITES_FILE):
-            try:
-                with open(FAVORITES_FILE, "r", encoding="utf-8") as file:
-                    return json.load(file)
-            except:
-                return []
-        return []
+        if not os.path.exists(FAVORITES_FILE):
+            return []
+        try:
+            with open(FAVORITES_FILE, "r", encoding="utf-8") as file:
+                return json.load(file)
+        except ValueError:
+            # Starting with an empty list would overwrite the file on next save.
+            raise ValueError(
+                f"{FAVORITES_FILE} is damaged. Fix or rename it, then try again."
+            ) from None
 
     def save_favorites(self):
         with open(FAVORITES_FILE, "w", encoding="utf-8") as file:
             json.dump(self.favorites, file, ensure_ascii=False, indent=2)
-
-    def send_api_request(self, params):
-        self.last_error = None
-        try:
-            response = requests.get(BASE_URL, params=params, timeout=10)
-            data = response.json()
-
-            if data.get("Response") == "False":
-                self.last_error = data.get("Error", "Movie not found.")
-                print(self.last_error)
-                return None
-            return data
-
-        except requests.exceptions.ConnectionError:
-            self.last_error = "No internet connection."
-            print(self.last_error)
-        except requests.exceptions.Timeout:
-            self.last_error = "The movie service took too long to respond."
-            print(self.last_error)
-        return None
-
-    def search_by_title(self, title, year=None):
-        params = {"apikey": self.api_key, "t": title}
-        if year:
-            params["y"] = year
-        return self.send_api_request(params)
-
-    def search_by_id(self, imdb_id):
-        params = {"apikey": self.api_key, "i": imdb_id}
-        return self.send_api_request(params)
-
-    def search_by_keyword(self, keyword):
-        params = {"apikey": self.api_key, "s": keyword}
-        result = self.send_api_request(params)
-        if result:
-            return result.get("Search", [])
-        else:
-            return []
 
     # Displays information about a specific movie
     def display_movie(self, movie):
@@ -115,16 +82,12 @@ class MovieLibrary:
             print("\nYour favorites list is empty.\n")
             return
 
-        for movie in self.favorites:
+        def rating_value(movie):
             if movie["rating"] in (None, "N/A"):
-                movie["sort_rating"] = 0
-            else:
-                movie["sort_rating"] = float(movie["rating"])
+                return 0
+            return float(movie["rating"])
 
-        def sort_movies(movie):
-            return movie["sort_rating"]
-
-        self.favorites.sort(key=sort_movies, reverse=True)
+        self.favorites.sort(key=rating_value, reverse=True)
 
         print("\n--- Favorite Movies ---")
         for i, movie in enumerate(self.favorites, 1):
@@ -132,9 +95,6 @@ class MovieLibrary:
                 f"{i}. {movie['title']} ({movie['year']}) "
                 f"— rating {movie['rating']} — {movie['genre']}"
             )
-
-        for movie in self.favorites:
-            del movie["sort_rating"]
 
     def remove_from_favorites(self, title):
         for movie in self.favorites:
@@ -146,14 +106,6 @@ class MovieLibrary:
 
         print("Movie with that title was not found.")
 
-    def remove_by_id(self, imdb_id):
-        for movie in self.favorites:
-            if movie["imdbID"] == imdb_id:
-                self.favorites.remove(movie)
-                self.save_favorites()
-                return movie
-        return None
-
 
 def main():
     print("Welcome to Movie Library!\n")
@@ -163,7 +115,6 @@ def main():
     except ValueError as e:
         print(e)
         return
-
 
     while True:
         print("""
@@ -181,11 +132,15 @@ def main():
                 print("Title cannot be empty.")
                 continue
 
-            movie = app.search_by_title(title)
-            if movie:
-                app.display_movie(movie)
-                if input("Add to favorites? (y/n): ").strip().lower() == "y":
-                    app.add_to_favorites(movie)
+            try:
+                movie = app.omdb.search_by_title(title)
+            except OmdbError as error:
+                print(error)
+                continue
+
+            app.display_movie(movie)
+            if input("Add to favorites? (y/n): ").strip().lower() == "y":
+                app.add_to_favorites(movie)
 
         elif choice == "2":
             keyword = input("Enter part of the title or a keyword: ").strip()
@@ -193,7 +148,10 @@ def main():
                 print("Keyword cannot be empty.")
                 continue
 
-            app.display_search_results(app.search_by_keyword(keyword))
+            try:
+                app.display_search_results(app.omdb.search_by_keyword(keyword))
+            except OmdbError as error:
+                print(error)
 
         elif choice == "3":
             app.display_favorites()

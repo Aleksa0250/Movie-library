@@ -2,7 +2,7 @@
 {% block content %}
 <section class="finder">
   <h1>Find a movie</h1>
-  <form class="finder-form" action="{{ url_for('search') }}" method="get">
+  <form class="finder-form" action="{{ url_for('movies.search') }}" method="get">
     <div class="finder-bar">
       <svg class="finder-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <label class="sr-only" for="q">Movie title or keyword</label>
@@ -17,8 +17,10 @@
     </fieldset>
   </form>
 
-  {% if favorites_count %}
-    <p class="hint">You have {{ favorites_count }} saved {{ "movie" if favorites_count == 1 else "movies" }}. <a href="{{ url_for('favorites_page') }}">Open favorites</a></p>
+  {% if not current_user.is_authenticated %}
+    <p class="hint">Search freely. <a href="{{ url_for('auth.register') }}">Create an account</a> to save your favorite movies.</p>
+  {% elif saved_ids %}
+    <p class="hint">You have {{ saved_ids|length }} saved {{ "movie" if saved_ids|length == 1 else "movies" }}. <a href="{{ url_for('movies.favorites_page') }}">Open favorites</a></p>
   {% else %}
     <p class="hint">Search for a movie, then save it to build your favorites list.</p>
   {% endif %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "_macros.html" import form_field %}
+{% block title %}Log in · Movie Library{% endblock %}
+{% block content %}
+<section class="auth">
+  <h1 class="page-title">Log in</h1>
+  <p class="page-sub">Open your personal movie collection.</p>
+
+  <form class="auth-form" method="post" novalidate>
+    {{ form.hidden_tag() }}
+    {{ form_field(form.identifier, "username") }}
+    {{ form_field(form.password, "current-password") }}
+    <button type="submit" class="btn btn-primary">Log in</button>
+  </form>
+
+  <p class="auth-switch">New here? <a href="{{ url_for('auth.register', next=request.args.get('next')) }}">Create an account</a></p>
+</section>
+{% endblock %}
