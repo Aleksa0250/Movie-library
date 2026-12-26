@@ -1,8 +1,3 @@
-"""Database connection and tables (SQLAlchemy Core).
-
-Run `python database.py` to create the tables.
-"""
-
 import os
 
 from dotenv import load_dotenv
@@ -21,37 +16,13 @@ from sqlalchemy import (
 )
 
 load_dotenv()
+DATABASE_URL = os.getenv("DATABASE_URL")
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+if not DATABASE_URL:
+    raise ValueError("DATABASE_URL was not found!")
 
-
-def is_production():
-    """Render sets RENDER=true by itself. On other hosts set APP_ENV=production."""
-    return os.getenv("RENDER") == "true" or os.getenv("APP_ENV") == "production"
-
-
-def get_database_url():
-    url = os.getenv("DATABASE_URL")
-
-    if not url:
-        if is_production():
-            raise RuntimeError(
-                "DATABASE_URL must be set in production. "
-                "Without it, accounts and favorites would be lost on every restart."
-            )
-        # Local development: a SQLite file in the instance/ folder.
-        folder = os.path.join(BASE_DIR, "instance")
-        os.makedirs(folder, exist_ok=True)
-        return "sqlite:///" + os.path.join(folder, "movie_library.db")
-
-    # Hosting providers give postgres:// or postgresql:// addresses.
-    # SQLAlchemy also needs to know which driver to use (psycopg).
-    url = url.replace("postgres://", "postgresql://", 1)
-    return url.replace("postgresql://", "postgresql+psycopg://", 1)
-
-
-# pool_pre_ping checks the connection first, because free databases go to sleep.
-engine = create_engine(get_database_url(), pool_pre_ping=True)
+# pool_pre_ping replaces a connection that the database closed in the meantime.
+engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 metadata = MetaData()
 
 users = Table(
@@ -76,16 +47,9 @@ favorites = Table(
     Column("genre", String(255)),
     Column("poster", Text),
     Column("created_at", DateTime(timezone=True), default=func.now(), nullable=False),
-    # The database itself does not allow a user to save the same movie twice.
+    # One user cannot save the same movie twice.
     UniqueConstraint("user_id", "imdb_id", name="uq_favorites_user_movie"),
 )
 
-
-def create_tables():
-    """Create the tables that do not exist yet. Existing data is never touched."""
-    metadata.create_all(engine)
-
-
-if __name__ == "__main__":
-    create_tables()
-    print("Database tables are ready.")
+# Creates only the tables that do not exist yet. Existing data is not changed.
+metadata.create_all(engine)

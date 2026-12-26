@@ -9,7 +9,7 @@
     <ul class="grid">
       {% for m in movies %}
       <li class="card">
-        <a class="card-link" href="{{ url_for('movies.movie_detail', imdb_id=m.imdbID) }}">
+        <a class="card-link" href="{{ url_for('movie_detail', imdb_id=m.imdbID) }}">
           <span class="card-art">
             {{ poster(m.Poster, m.Title, "lg") }}
             <span class="chip">{{ m.Type|capitalize }}</span>
@@ -27,7 +27,7 @@
     <div class="empty">
       <p><strong>{{ error or "Nothing found." }}</strong></p>
       <p>Check the spelling, or {% if mode == "title" %}switch to “Words in the title” to see partial matches{% else %}try fewer words{% endif %}.</p>
-      <a class="btn btn-primary" href="{{ url_for('movies.index') }}">Search again</a>
+      <a class="btn btn-primary" href="{{ url_for('index') }}">Search again</a>
     </div>
   {% endif %}
 </section>

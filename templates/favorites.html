@@ -10,7 +10,7 @@
     <ul class="grid">
       {% for m in movies %}
       <li class="card">
-        <a class="card-link" href="{{ url_for('movies.movie_detail', imdb_id=m.imdb_id) }}">
+        <a class="card-link" href="{{ url_for('movie_detail', imdb_id=m.imdb_id) }}">
           <span class="card-art">
             {{ poster(m.poster, m.title, "lg") }}
             <span class="badge"><span class="sr-only">IMDb rating </span>{{ m.rating if m.rating and m.rating != "N/A" else "–" }}</span>
@@ -20,7 +20,7 @@
             <span class="card-meta">{{ m.year }}{% if m.genre and m.genre != "N/A" %}, {{ m.genre }}{% endif %}</span>
           </span>
         </a>
-        <form class="card-remove" action="{{ url_for('movies.remove_favorite') }}" method="post">
+        <form class="card-remove" action="{{ url_for('remove_favorite') }}" method="post">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="imdb_id" value="{{ m.imdb_id }}">
           <button type="submit" class="btn btn-quiet" aria-label="Remove {{ m.title }} from favorites">Remove</button>
@@ -32,7 +32,7 @@
     <div class="empty">
       <p><strong>No favorites yet.</strong></p>
       <p>Search for a movie and save it here.</p>
-      <a class="btn btn-primary" href="{{ url_for('movies.index') }}">Search movies</a>
+      <a class="btn btn-primary" href="{{ url_for('index') }}">Search movies</a>
     </div>
   {% endif %}
 </section>

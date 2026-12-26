@@ -14,15 +14,15 @@
   <a class="skip" href="#main">Skip to content</a>
 
   <header class="bar">
-    <a class="wordmark" href="{{ url_for('movies.index') }}">
+    <a class="wordmark" href="{{ url_for('index') }}">
       <svg class="logo" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="3" width="20" height="18" rx="4" fill="currentColor"/><path d="M10 8.5v7l6-3.5z" fill="#1a1744"/></svg>
       <span>Movie Library</span>
     </a>
     <nav aria-label="Main">
-      <a href="{{ url_for('movies.index') }}"{% if request.endpoint in ('movies.index', 'movies.search', 'movies.movie_detail') %} aria-current="page"{% endif %}>Search</a>
-      {% if current_user %}
-        <a href="{{ url_for('movies.favorites_page') }}"{% if request.endpoint == 'movies.favorites_page' %} aria-current="page"{% endif %}>My Favorites <span class="count">{{ saved_ids|length }}</span></a>
-        <span class="user"><span class="sr-only">Logged in as </span>{{ current_user.username }}</span>
+      <a href="{{ url_for('index') }}"{% if request.endpoint in ('index', 'search', 'movie_detail') %} aria-current="page"{% endif %}>Search</a>
+      {% if session.user_id %}
+        <a href="{{ url_for('favorites_page') }}"{% if request.endpoint == 'favorites_page' %} aria-current="page"{% endif %}>My Favorites <span class="count">{{ favorites_count }}</span></a>
+        <span class="user"><span class="sr-only">Logged in as </span>{{ session.username }}</span>
         <form action="{{ url_for('auth.logout') }}" method="post">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="nav-button">Logout</button>

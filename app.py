@@ -1,62 +1,125 @@
-"""Application entry point. Gunicorn loads it as `app:app`."""
-
 import os
 
-from dotenv import load_dotenv
-from flask import Flask, render_template
+from flask import Flask, flash, redirect, render_template, request, session, url_for
 from flask_wtf.csrf import CSRFError, CSRFProtect
-from sqlalchemy import select
 
-from auth import auth_bp, get_current_user
-from database import create_tables, engine, favorites, is_production
-from movies import movies_bp
-
-load_dotenv()
-
-
-# ---------- Configuration ----------
-
-
-def get_secret_key():
-    secret_key = os.getenv("FLASK_SECRET_KEY")
-    if secret_key:
-        return secret_key
-    if is_production():
-        raise RuntimeError("FLASK_SECRET_KEY must be set in production.")
-    # Local development only: everyone is logged out when the server restarts.
-    return os.urandom(32).hex()
-
+from auth import auth_bp
+from main import API_KEY, MovieLibrary
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = get_secret_key()  # signs the session cookie
-app.config["SESSION_COOKIE_HTTPONLY"] = True  # JavaScript cannot read the cookie
-app.config["SESSION_COOKIE_SAMESITE"] = "Lax"  # not sent with other sites' forms
-app.config["SESSION_COOKIE_SECURE"] = is_production()  # HTTPS only
+# Signs the session cookie. Set FLASK_SECRET_KEY in .env to keep it stable
+# between restarts; otherwise a random one is generated on each start.
+app.secret_key = os.getenv("FLASK_SECRET_KEY") or os.urandom(24).hex()
+
+# The session cookie is not sent with forms from other websites,
+# and on Render it is sent only over HTTPS.
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = os.getenv("RENDER") == "true"
 
 # Every POST form must contain a valid csrf_token.
-csrf = CSRFProtect(app)
+CSRFProtect(app)
 
-app.register_blueprint(movies_bp)
 app.register_blueprint(auth_bp)
 
+library = MovieLibrary(API_KEY)
 
-# ---------- Variables available in every template ----------
+
+def rating_value(movie):
+    try:
+        return float(movie.get("rating"))
+    except (TypeError, ValueError):
+        return 0.0
 
 
 @app.context_processor
-def inject_user():
-    user = get_current_user()
+def inject_globals():
     saved_ids = []
-
-    if user:
-        query = select(favorites.c.imdb_id).where(favorites.c.user_id == user["id"])
-        with engine.begin() as conn:
-            saved_ids = conn.execute(query).scalars().all()
-
-    return {"current_user": user, "saved_ids": saved_ids}
+    if "user_id" in session:
+        for favorite in library.load_favorites(session["user_id"]):
+            saved_ids.append(favorite["imdb_id"])
+    return {"favorites_count": len(saved_ids), "saved_ids": saved_ids}
 
 
-# ---------- Error pages and security headers ----------
+@app.get("/")
+def index():
+    return render_template("index.html")
+
+
+@app.get("/search")
+def search():
+    query = request.args.get("q", "").strip()
+    mode = request.args.get("mode", "keyword")
+
+    if not query:
+        flash("Enter a title or keyword to search.", "error")
+        return redirect(url_for("index"))
+
+    if mode == "title":
+        movie = library.search_by_title(query)
+        if movie:
+            return render_template("movie.html", movie=movie)
+        return render_template(
+            "results.html", query=query, mode=mode, movies=[], error=library.last_error
+        )
+
+    movies = library.search_by_keyword(query)
+    return render_template(
+        "results.html", query=query, mode="keyword", movies=movies, error=library.last_error
+    )
+
+
+@app.get("/movie/<imdb_id>")
+def movie_detail(imdb_id):
+    movie = library.search_by_id(imdb_id)
+    if not movie:
+        flash(library.last_error or "Movie not found.", "error")
+        return redirect(url_for("index"))
+    return render_template("movie.html", movie=movie)
+
+
+@app.get("/favorites")
+def favorites_page():
+    if "user_id" not in session:
+        flash("Log in to use your favorites.", "info")
+        return redirect(url_for("auth.login"))
+
+    movies = library.load_favorites(session["user_id"])
+    movies = sorted(movies, key=rating_value, reverse=True)
+    return render_template("favorites.html", movies=movies)
+
+
+@app.post("/favorites/add")
+def add_favorite():
+    if "user_id" not in session:
+        flash("Log in to use your favorites.", "info")
+        return redirect(url_for("auth.login"))
+
+    imdb_id = request.form.get("imdb_id", "").strip()
+    movie = library.search_by_id(imdb_id)
+    if not movie:
+        flash(library.last_error or "Movie not found.", "error")
+        return redirect(url_for("index"))
+
+    if library.add_to_favorites(session["user_id"], movie):
+        flash(f"Saved “{movie.get('Title')}” to favorites.", "success")
+    else:
+        flash(f"“{movie.get('Title')}” is already in your favorites.", "info")
+    return redirect(url_for("movie_detail", imdb_id=imdb_id))
+
+
+@app.post("/favorites/remove")
+def remove_favorite():
+    if "user_id" not in session:
+        flash("Log in to use your favorites.", "info")
+        return redirect(url_for("auth.login"))
+
+    imdb_id = request.form.get("imdb_id", "").strip()
+    removed = library.remove_by_id(session["user_id"], imdb_id)
+    if removed:
+        flash(f"Removed “{removed['title']}” from favorites.", "success")
+    else:
+        flash("That movie is not in your favorites.", "error")
+    return redirect(url_for("favorites_page"))
 
 
 @app.errorhandler(CSRFError)
@@ -77,21 +140,5 @@ def not_found(error):
     ), 404
 
 
-@app.errorhandler(500)
-def server_error(error):
-    # A plain static file: templates read the current user from the database,
-    # and the database may be the reason for the error.
-    return app.send_static_file("500.html"), 500
-
-
-@app.after_request
-def add_security_headers(response):
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "DENY"  # no other site can frame us
-    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    return response
-
-
 if __name__ == "__main__":
-    create_tables()
-    app.run(debug=os.getenv("FLASK_DEBUG") == "1")
+    app.run(debug=True)

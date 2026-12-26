@@ -4,9 +4,6 @@ A movie search app built with Python and Flask. Anyone can search for movies
 through the [OMDb API](https://www.omdbapi.com/). Registered users also get a
 personal collection of favorites that only they can see.
 
-The project started as a command-line script (`main.py`). The website was added
-later, and both versions use the same OMDb client (`omdb.py`).
-
 ## Features
 
 - Search by keyword or exact title, without an account
@@ -23,17 +20,16 @@ later, and both versions use the same OMDb client (`omdb.py`).
 - Favorites are always loaded for the logged-in user, never by a user ID sent
   from the browser
 - API keys, the secret key and the database URL come from environment variables
-- In production the app refuses to start without a secret key and a database
 
 ## Tech stack
 
-Python 3.11+, Flask (with Blueprints and sessions), SQLAlchemy Core, Flask-WTF
-(CSRF protection only), pytest.
-SQLite is used locally and PostgreSQL in production.
+Python 3.11+, Flask (with a Blueprint and sessions), SQLAlchemy Core, Flask-WTF
+(CSRF protection only).
+MySQL is used locally and PostgreSQL in production.
 
 ## Installation
 
-You need Python 3.11 or newer and a free
+You need Python 3.11 or newer, MySQL 8 and a free
 [OMDb API key](https://www.omdbapi.com/apikey.aspx).
 
 ```bash
@@ -43,11 +39,12 @@ cd Movie-library
 python -m venv .venv
 .venv\Scripts\activate          # macOS/Linux: source .venv/bin/activate
 
-pip install -r requirements-dev.txt
+pip install -r requirements.txt
 ```
 
-Copy `.env.example` to `.env` and fill in your values, then create the database
-then start the app (the tables are created automatically):
+Copy `.env.example` to `.env` and fill in your values. Run `schema.sql` in MySQL
+Workbench to create the database, then start the app. It creates the tables by
+itself:
 
 ```bash
 python app.py
@@ -55,18 +52,16 @@ python app.py
 
 Open <http://127.0.0.1:5000> in your browser.
 
-The terminal version starts with `python main.py`. It keeps its own favorites
-in `favorite_movies.json`, separate from the website accounts.
-
 ## Environment variables
 
-| Variable | Required | Description |
-| --- | --- | --- |
-| `OMDB_API_KEY` | Yes | Your OMDb API key |
-| `FLASK_SECRET_KEY` | In production | Signs login sessions. Without it, a random key is created on each start and everyone is logged out |
-| `DATABASE_URL` | In production | Database address. Locally it defaults to `instance/movie_library.db` (SQLite) |
-| `FLASK_DEBUG` | No | `1` turns on auto-reload and detailed errors. Local use only |
-| `APP_ENV` | No | Set to `production` on hosts other than Render. Render is detected automatically |
+| Variable | Description |
+| --- | --- |
+| `OMDB_API_KEY` | Your OMDb API key |
+| `FLASK_SECRET_KEY` | Signs login sessions. Without it, a random key is created on each start and everyone is logged out |
+| `DATABASE_URL` | Database address, for example `mysql+mysqlconnector://USER:PASSWORD@localhost/filmoteka` |
+
+If the password contains special characters such as `@`, write them URL-encoded
+(`@` becomes `%40`).
 
 Generate a secret key with:
 
@@ -79,65 +74,37 @@ python -c "import secrets; print(secrets.token_hex(32))"
 There are two tables, `users` and `favorites`, defined in `database.py` with
 SQLAlchemy Core. The database itself allows each movie only once per user.
 
-```bash
-python database.py      # create the tables that do not exist yet
-```
-
-This never deletes or changes existing tables. There are no migrations, so a
-change to an existing table has to be applied by hand (`ALTER TABLE`).
-
-### Importing favorites from the old version
-
-Earlier versions kept one shared list in `favorite_movies.json`. To copy it into
-your account, register on the website first and then run:
-
-```bash
-python import_favorites.py YOUR_USERNAME
-```
-
-The JSON file is only read, never changed, and running the command twice does
-not create duplicates.
-
-## Tests
-
-```bash
-python -m pytest
-```
-
-The tests use an in-memory database and a fake OMDb, so they need neither an
-internet connection nor an API key.
+The app creates the tables that do not exist yet when it starts. It never deletes
+or changes existing tables. There are no migrations, so a change to an existing
+table has to be applied by hand (`ALTER TABLE`).
 
 ## Deployment (Render + Neon)
 
-Files on a free Render service are lost on every restart, so SQLite is not
-suitable there. Free Render PostgreSQL databases expire after 30 days. The free
-[Neon](https://neon.com) plan has no expiry date and needs no credit card.
+Render has no free MySQL, so production uses PostgreSQL. Free Render PostgreSQL
+databases expire after 30 days. The free [Neon](https://neon.com) plan has no expiry date and needs no credit card.
 
 1. Create a free Neon project and copy its connection string (the direct one,
    without `-pooler` in the host name).
 2. In the Render service, open **Environment** and set `OMDB_API_KEY`,
-   `FLASK_SECRET_KEY` and `DATABASE_URL`.
+   `FLASK_SECRET_KEY` and `DATABASE_URL`. The address must start with
+   `postgresql+psycopg://` instead of `postgresql://`.
 3. Set the commands:
-   - Build command: `pip install -r requirements.txt && python database.py`
+   - Build command: `pip install -r requirements.txt`
    - Start command: `gunicorn app:app`
 4. Deploy.
 
-Set the variables before deploying. If one is missing, the deploy fails with a
-message that names it.
+Set all three variables before deploying.
 
 ## Project structure
 
 ```
-app.py                creates the Flask app, error pages, security headers
+app.py                Flask app, search, movie page and favorites routes
+main.py               MovieLibrary class: OMDb requests and favorites
+auth.py               register, login and logout routes
 database.py           connection and tables
-auth.py               register, login, logout, sessions
-movies.py             search, movie page, favorites
-omdb.py               OMDb API functions
-import_favorites.py   copies the old JSON list into an account
-main.py               terminal version
+schema.sql            creates the MySQL database
 templates/            HTML templates
-static/               stylesheet and the 500 error page
-tests/                automated tests
+static/               stylesheet
 INTERVIEW_GUIDE.md    explanation of the code (in Serbian)
 ```
 
