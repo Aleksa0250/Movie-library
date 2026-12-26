@@ -1,10 +1,19 @@
-"""Shared test setup. Tests use an in-memory database and never call OMDb."""
+"""Shared test setup. Tests use a database in memory and never call OMDb."""
+
+import os
+
+# These must be set BEFORE the app is imported, so tests never touch real data.
+os.environ["DATABASE_URL"] = "sqlite://"  # database in memory
+os.environ["FLASK_SECRET_KEY"] = "test-secret"
+os.environ["OMDB_API_KEY"] = "test-api-key"
+os.environ.pop("RENDER", None)
+os.environ.pop("APP_ENV", None)
 
 import pytest
 import requests
 
-from app import create_app
-from extensions import db
+from app import app
+from database import engine, metadata
 
 PASSWORD = "correct-horse-1"
 
@@ -31,8 +40,12 @@ MOVIES = {
     },
 }
 
+NOT_FOUND = {"Response": "False", "Error": "Movie not found!"}
+
 
 class FakeResponse:
+    """Looks like the object that requests.get() returns."""
+
     def __init__(self, data, status_code=200):
         self.data = data
         self.status_code = status_code
@@ -46,83 +59,72 @@ class FakeResponse:
 
 def fake_omdb_get(url, params, timeout):
     """Answer like OMDb, using the MOVIES dictionary above."""
-    not_found = {"Response": "False", "Error": "Movie not found!"}
-
     if "i" in params:
-        return FakeResponse(MOVIES.get(params["i"], not_found))
+        return FakeResponse(MOVIES.get(params["i"], NOT_FOUND))
+
     if "t" in params:
         for movie in MOVIES.values():
             if movie["Title"].lower() == params["t"].lower():
                 return FakeResponse(movie)
-        return FakeResponse(not_found)
+        return FakeResponse(NOT_FOUND)
 
-    found = [m for m in MOVIES.values() if params["s"].lower() in m["Title"].lower()]
-    return FakeResponse({"Response": "True", "Search": found} if found else not_found)
+    found = []
+    for movie in MOVIES.values():
+        if params["s"].lower() in movie["Title"].lower():
+            found.append(movie)
+    if found:
+        return FakeResponse({"Response": "True", "Search": found})
+    return FakeResponse(NOT_FOUND)
 
 
 @pytest.fixture(autouse=True)
-def fake_omdb(monkeypatch):
+def fresh_app(monkeypatch):
+    """Runs for every test: empty tables, fake OMDb and CSRF turned off."""
+    metadata.create_all(engine)
     monkeypatch.setattr("omdb.requests.get", fake_omdb_get)
-
-
-def make_app(**overrides):
-    config = {
-        "TESTING": True,
-        "SECRET_KEY": "test-secret",
-        "OMDB_API_KEY": "test-api-key",
-        "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
-        "WTF_CSRF_ENABLED": False,
-    }
-    config.update(overrides)
-    return create_app(config)
+    monkeypatch.setitem(app.config, "WTF_CSRF_ENABLED", False)
+    yield
+    metadata.drop_all(engine)  # only the in-memory database
 
 
 @pytest.fixture
-def app():
-    app = make_app()
-    with app.app_context():
-        db.create_all()
-    yield app
-    with app.app_context():
-        db.drop_all()
-        db.engine.dispose()
-
-
-@pytest.fixture
-def client(app):
+def client():
+    """A test browser for a guest."""
     return app.test_client()
 
 
 def register(client, username="ana", email=None, password=PASSWORD, confirm=None):
-    return client.post(
-        "/register",
-        data={
-            "username": username,
-            "email": email or f"{username}@example.com",
-            "password": password,
-            "confirm_password": password if confirm is None else confirm,
-        },
-        follow_redirects=True,
-    )
+    if email is None:
+        email = f"{username}@example.com"
+    if confirm is None:
+        confirm = password
+
+    data = {
+        "username": username,
+        "email": email,
+        "password": password,
+        "confirm_password": confirm,
+    }
+    return client.post("/register", data=data, follow_redirects=True)
 
 
 def login(client, identifier="ana", password=PASSWORD, next_url=None):
-    return client.post(
-        "/login",
-        query_string={"next": next_url} if next_url else None,
-        data={"identifier": identifier, "password": password},
-    )
+    url = "/login"
+    if next_url:
+        url = "/login?next=" + next_url
+    return client.post(url, data={"identifier": identifier, "password": password})
 
 
 @pytest.fixture
-def ana(client):
+def ana():
     """A browser where the user "ana" is registered and logged in."""
+    client = app.test_client()
     register(client, "ana")
     return client
 
 
 @pytest.fixture
-def marko(app):
+def marko():
     """A second, separate browser with the user "marko" logged in."""
     client = app.test_client()
     register(client, "marko")

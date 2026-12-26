@@ -17,7 +17,7 @@
     </fieldset>
   </form>
 
-  {% if not current_user.is_authenticated %}
+  {% if not current_user %}
     <p class="hint">Search freely. <a href="{{ url_for('auth.register') }}">Create an account</a> to save your favorite movies.</p>
   {% elif saved_ids %}
     <p class="hint">You have {{ saved_ids|length }} saved {{ "movie" if saved_ids|length == 1 else "movies" }}. <a href="{{ url_for('movies.favorites_page') }}">Open favorites</a></p>

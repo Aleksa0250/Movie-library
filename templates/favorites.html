@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import csrf_field, poster %}
+{% from "_macros.html" import poster %}
 {% block title %}My Favorites · Movie Library{% endblock %}
 {% block content %}
 <section class="page">
@@ -21,7 +21,7 @@
           </span>
         </a>
         <form class="card-remove" action="{{ url_for('movies.remove_favorite') }}" method="post">
-          {{ csrf_field() }}
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="imdb_id" value="{{ m.imdb_id }}">
           <button type="submit" class="btn btn-quiet" aria-label="Remove {{ m.title }} from favorites">Remove</button>
         </form>

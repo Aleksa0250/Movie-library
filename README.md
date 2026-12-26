@@ -27,7 +27,8 @@ later, and both versions use the same OMDb client (`omdb.py`).
 
 ## Tech stack
 
-Python 3.11+, Flask, Flask-Login, Flask-WTF, SQLAlchemy, Flask-Migrate, pytest.
+Python 3.11+, Flask (with Blueprints and sessions), SQLAlchemy Core, Flask-WTF
+(CSRF protection only), pytest.
 SQLite is used locally and PostgreSQL in production.
 
 ## Installation
@@ -46,10 +47,9 @@ pip install -r requirements-dev.txt
 ```
 
 Copy `.env.example` to `.env` and fill in your values, then create the database
-and start the app:
+then start the app (the tables are created automatically):
 
 ```bash
-flask db upgrade
 python app.py
 ```
 
@@ -76,13 +76,15 @@ python -c "import secrets; print(secrets.token_hex(32))"
 
 ## Database
 
-There are two tables: `users` and `favorites`. The database itself allows each
-movie only once per user. The schema is managed with migrations:
+There are two tables, `users` and `favorites`, defined in `database.py` with
+SQLAlchemy Core. The database itself allows each movie only once per user.
 
 ```bash
-flask db upgrade                       # create or update the tables
-flask db migrate -m "what changed"     # after editing models.py
+python database.py      # create the tables that do not exist yet
 ```
+
+This never deletes or changes existing tables. There are no migrations, so a
+change to an existing table has to be applied by hand (`ALTER TABLE`).
 
 ### Importing favorites from the old version
 
@@ -90,7 +92,7 @@ Earlier versions kept one shared list in `favorite_movies.json`. To copy it into
 your account, register on the website first and then run:
 
 ```bash
-flask import-favorites YOUR_USERNAME
+python import_favorites.py YOUR_USERNAME
 ```
 
 The JSON file is only read, never changed, and running the command twice does
@@ -116,30 +118,27 @@ suitable there. Free Render PostgreSQL databases expire after 30 days. The free
 2. In the Render service, open **Environment** and set `OMDB_API_KEY`,
    `FLASK_SECRET_KEY` and `DATABASE_URL`.
 3. Set the commands:
-   - Build command: `pip install -r requirements.txt && flask db upgrade`
+   - Build command: `pip install -r requirements.txt && python database.py`
    - Start command: `gunicorn app:app`
 4. Deploy.
 
-Set the variables before deploying. If one is missing, the build stops with a
+Set the variables before deploying. If one is missing, the deploy fails with a
 message that names it.
 
 ## Project structure
 
 ```
-app.py           creates the Flask app, error pages, security headers
-config.py        settings from environment variables
-extensions.py    database, login, CSRF and migration objects
-models.py        User and Favorite tables
-forms.py         registration and login forms with validation
-auth.py          register, login, logout
-movies.py        search, movie page, favorites
-omdb.py          OMDb API client
-commands.py      flask import-favorites
-main.py          terminal version
-migrations/      database migrations
-templates/       HTML templates
-static/          stylesheet and the 500 error page
-tests/           automated tests
+app.py                creates the Flask app, error pages, security headers
+database.py           connection and tables
+auth.py               register, login, logout, sessions
+movies.py             search, movie page, favorites
+omdb.py               OMDb API functions
+import_favorites.py   copies the old JSON list into an account
+main.py               terminal version
+templates/            HTML templates
+static/               stylesheet and the 500 error page
+tests/                automated tests
+INTERVIEW_GUIDE.md    explanation of the code (in Serbian)
 ```
 
 ## Known limitations

@@ -1,5 +1,4 @@
 {% extends "base.html" %}
-{% from "_macros.html" import form_field %}
 {% block title %}Log in · Movie Library{% endblock %}
 {% block content %}
 <section class="auth">
@@ -7,9 +6,24 @@
   <p class="page-sub">Open your personal movie collection.</p>
 
   <form class="auth-form" method="post" novalidate>
-    {{ form.hidden_tag() }}
-    {{ form_field(form.identifier, "username") }}
-    {{ form_field(form.password, "current-password") }}
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="field">
+      <label for="identifier">Username or email</label>
+      <input id="identifier" name="identifier" type="text" value="{{ request.form.identifier }}"
+             autocomplete="username" required
+             aria-invalid="{{ 'true' if errors.identifier else 'false' }}"{% if errors.identifier %} aria-describedby="identifier-error"{% endif %}>
+      {% if errors.identifier %}<p class="field-error" id="identifier-error">{{ errors.identifier }}</p>{% endif %}
+    </div>
+
+    <div class="field">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password"
+             autocomplete="current-password" required
+             aria-invalid="{{ 'true' if errors.password else 'false' }}"{% if errors.password %} aria-describedby="password-error"{% endif %}>
+      {% if errors.password %}<p class="field-error" id="password-error">{{ errors.password }}</p>{% endif %}
+    </div>
+
     <button type="submit" class="btn btn-primary">Log in</button>
   </form>
 

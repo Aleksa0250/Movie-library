@@ -1,6 +1,5 @@
-import logging
+"""Movie search, OMDb errors and error pages."""
 
-import pytest
 import requests
 
 from conftest import FakeResponse
@@ -27,41 +26,42 @@ def test_guest_can_open_movie_page(client):
 
 def test_saved_movie_is_marked_in_results(ana):
     ana.post("/favorites/add", data={"imdb_id": "tt0083658"})
+
     assert "badge-saved" in ana.get("/search?q=blade").text
 
 
 def test_empty_search_shows_message(client):
     response = client.get("/search?q=+", follow_redirects=True)
+
     assert "Enter a title or keyword to search." in response.text
 
 
 def test_no_results(client):
     assert "Movie not found!" in client.get("/search?q=zzzz").text
+    assert "Movie not found!" in client.get("/search?q=zzzz&mode=title").text
 
 
-@pytest.mark.parametrize(
-    ("result", "message"),
-    [
+def test_omdb_problems_show_friendly_message(client, monkeypatch):
+    wrong_key = FakeResponse({"Response": "False", "Error": "Invalid API key!"}, 401)
+    cases = [
         (requests.exceptions.ReadTimeout(), "took too long to respond"),
         (requests.exceptions.ConnectionError(), "Could not connect"),
         (FakeResponse(None), "invalid response"),
-        (
-            FakeResponse({"Response": "False", "Error": "Invalid API key!"}, 401),
-            "not available right now",
-        ),
-    ],
-)
-def test_omdb_problems_show_friendly_message(client, monkeypatch, result, message):
-    def broken_get(*args, **kwargs):
-        if isinstance(result, Exception):
-            raise result
-        return result
+        (wrong_key, "not available right now"),
+    ]
 
-    monkeypatch.setattr("omdb.requests.get", broken_get)
-    response = client.get("/search?q=blade")
+    for result, message in cases:
 
-    assert response.status_code == 200
-    assert message in response.text
+        def broken_get(url, params, timeout):
+            if isinstance(result, Exception):
+                raise result
+            return result
+
+        monkeypatch.setattr("omdb.requests.get", broken_get)
+        response = client.get("/search?q=blade")
+
+        assert response.status_code == 200
+        assert message in response.text
 
 
 def test_api_key_is_not_logged(client, monkeypatch, caplog):
@@ -69,8 +69,7 @@ def test_api_key_is_not_logged(client, monkeypatch, caplog):
         raise requests.exceptions.ConnectionError(f"{url}?apikey={params['apikey']}")
 
     monkeypatch.setattr("omdb.requests.get", broken_get)
-    with caplog.at_level(logging.DEBUG):
-        response = client.get("/search?q=blade")
+    response = client.get("/search?q=blade")
 
     assert "ConnectionError" in caplog.text
     assert "test-api-key" not in caplog.text + response.text
@@ -78,5 +77,6 @@ def test_api_key_is_not_logged(client, monkeypatch, caplog):
 
 def test_unknown_page_returns_404(client):
     response = client.get("/nothing-here")
+
     assert response.status_code == 404
     assert "Page not found" in response.text

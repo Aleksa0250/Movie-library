@@ -7,23 +7,3 @@
     </div>
   {% endif %}
 {% endmacro %}
-
-{# Hidden CSRF token for plain HTML forms that do not use Flask-WTF fields #}
-{% macro csrf_field() %}
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-{% endmacro %}
-
-{# Label, input, optional hint and validation errors for one form field #}
-{% macro form_field(field, autocomplete, hint=None) %}
-  {% set described_by = [] %}
-  {% if hint %}{% set _ = described_by.append(field.id ~ "-hint") %}{% endif %}
-  {% if field.errors %}{% set _ = described_by.append(field.id ~ "-error") %}{% endif %}
-  <div class="field">
-    {{ field.label }}
-    {{ field(autocomplete=autocomplete,
-             aria_invalid="true" if field.errors else "false",
-             aria_describedby=described_by|join(" ") or none) }}
-    {% if hint %}<p class="field-hint" id="{{ field.id }}-hint">{{ hint }}</p>{% endif %}
-    {% if field.errors %}<p class="field-error" id="{{ field.id }}-error">{{ field.errors[0] }}</p>{% endif %}
-  </div>
-{% endmacro %}

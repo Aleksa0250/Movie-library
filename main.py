@@ -5,18 +5,16 @@ import os
 
 from dotenv import load_dotenv
 
-from omdb import OmdbClient, OmdbError
+import omdb
 
 load_dotenv()
 FAVORITES_FILE = "favorite_movies.json"
-API_KEY = os.getenv("OMDB_API_KEY")
 
 
 class MovieLibrary:
-    def __init__(self, api_key):
-        if not api_key:
+    def __init__(self):
+        if not os.getenv("OMDB_API_KEY"):
             raise ValueError("API key was not found!")
-        self.omdb = OmdbClient(api_key)
         self.favorites = self.load_favorites()
 
     def load_favorites(self):
@@ -111,7 +109,7 @@ def main():
     print("Welcome to Movie Library!\n")
 
     try:
-        app = MovieLibrary(API_KEY)
+        app = MovieLibrary()
     except ValueError as e:
         print(e)
         return
@@ -132,9 +130,8 @@ def main():
                 print("Title cannot be empty.")
                 continue
 
-            try:
-                movie = app.omdb.search_by_title(title)
-            except OmdbError as error:
+            movie, error = omdb.search_by_title(title)
+            if error:
                 print(error)
                 continue
 
@@ -148,10 +145,11 @@ def main():
                 print("Keyword cannot be empty.")
                 continue
 
-            try:
-                app.display_search_results(app.omdb.search_by_keyword(keyword))
-            except OmdbError as error:
+            movies, error = omdb.search_by_keyword(keyword)
+            if error:
                 print(error)
+            else:
+                app.display_search_results(movies)
 
         elif choice == "3":
             app.display_favorites()
