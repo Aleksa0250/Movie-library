@@ -1,5 +1,4 @@
 import os
-import sys
 
 import requests
 from dotenv import load_dotenv
@@ -7,25 +6,15 @@ from sqlalchemy import delete, insert, select
 
 from database import engine, favorites
 
-# Avast on Windows replaces HTTPS certificates. This tells Python to use the
-# Windows certificate list, otherwise requests to OMDb fail.
-if sys.platform == "win32":
-    import truststore
-
-    truststore.inject_into_ssl()
-
 load_dotenv()
 API_KEY = os.getenv("OMDB_API_KEY")
 BASE_URL = "https://www.omdbapi.com/"
 
 
 class MovieLibrary:
-    def __init__(self, api_key):
-        if not api_key:
+    def __init__(self):
+        if not API_KEY:
             raise ValueError("API key was not found!")
-        self.api_key = api_key
-        self.last_error = None
-
 
     def load_favorites(self, user_id):
         query = select(favorites).where(favorites.c.user_id == user_id)
@@ -33,40 +22,25 @@ class MovieLibrary:
             return conn.execute(query).mappings().all()
 
     def send_api_request(self, params):
-        self.last_error = None
-        try:
-            response = requests.get(BASE_URL, params=params, timeout=10)
-            data = response.json()
+        response = requests.get(BASE_URL, params=params, timeout=10)
+        data = response.json()
 
-            if data.get("Response") == "False":
-                self.last_error = data.get("Error", "Movie not found.")
-                print(self.last_error)
-                return None
-            return data
-
-        except requests.exceptions.Timeout:
-            self.last_error = "The movie service took too long to respond."
-            print(self.last_error)
-        except requests.exceptions.RequestException:
-            self.last_error = "Could not connect to the movie service."
-            print(self.last_error)
-        return None
+        if data.get("Response") == "False":
+            raise ValueError(data.get("Error", "Movie not found."))
+        return data
 
     def search_by_title(self, title):
-        params = {"apikey": self.api_key, "t": title}
+        params = {"apikey": API_KEY, "t": title}
         return self.send_api_request(params)
 
     def search_by_id(self, imdb_id):
-        params = {"apikey": self.api_key, "i": imdb_id}
+        params = {"apikey": API_KEY, "i": imdb_id}
         return self.send_api_request(params)
 
     def search_by_keyword(self, keyword):
-        params = {"apikey": self.api_key, "s": keyword}
-        result = self.send_api_request(params)
-        if result:
-            return result.get("Search", [])
-        else:
-            return []
+        params = {"apikey": API_KEY, "s": keyword}
+        data = self.send_api_request(params)
+        return data.get("Search", [])
 
     def add_to_favorites(self, user_id, movie):
         for favorite in self.load_favorites(user_id):

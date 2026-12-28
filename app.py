@@ -1,27 +1,26 @@
 import os
 
+import requests
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 from flask_wtf.csrf import CSRFError, CSRFProtect
 
 from auth import auth_bp
-from main import API_KEY, MovieLibrary
+from main import MovieLibrary
 
 app = Flask(__name__)
-# Signs the session cookie. Set FLASK_SECRET_KEY in .env to keep it stable
-# between restarts; otherwise a random one is generated on each start.
+
 app.secret_key = os.getenv("FLASK_SECRET_KEY") or os.urandom(24).hex()
 
-# The session cookie is not sent with forms from other websites,
-# and on Render it is sent only over HTTPS.
+
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = os.getenv("RENDER") == "true"
 
-# Every POST form must contain a valid csrf_token.
+
 CSRFProtect(app)
 
 app.register_blueprint(auth_bp)
 
-library = MovieLibrary(API_KEY)
+library = MovieLibrary()
 
 
 def rating_value(movie):
@@ -54,26 +53,41 @@ def search():
         flash("Enter a title or keyword to search.", "error")
         return redirect(url_for("index"))
 
-    if mode == "title":
-        movie = library.search_by_title(query)
-        if movie:
-            return render_template("movie.html", movie=movie)
-        return render_template(
-            "results.html", query=query, movies=[], error=library.last_error
-        )
+    movie = None
+    movies = []
+    error = None
 
-    movies = library.search_by_keyword(query)
-    return render_template(
-        "results.html", query=query, movies=movies, error=library.last_error
-    )
+    try:
+        if mode == "title":
+            movie = library.search_by_title(query)
+        else:
+            movies = library.search_by_keyword(query)
+    except requests.exceptions.Timeout:
+        error = "The movie service took too long to respond."
+    except requests.exceptions.RequestException:
+        error = "Could not connect to the movie service."
+    except ValueError as e:
+        error = str(e)
+
+    if movie:
+        return render_template("movie.html", movie=movie)
+    return render_template("results.html", query=query, movies=movies, error=error)
 
 
 @app.get("/movie/<imdb_id>")
 def movie_detail(imdb_id):
-    movie = library.search_by_id(imdb_id)
-    if not movie:
-        flash(library.last_error or "Movie not found.", "error")
+    try:
+        movie = library.search_by_id(imdb_id)
+    except requests.exceptions.Timeout:
+        flash("The movie service took too long to respond.", "error")
         return redirect(url_for("index"))
+    except requests.exceptions.RequestException:
+        flash("Could not connect to the movie service.", "error")
+        return redirect(url_for("index"))
+    except ValueError as e:
+        flash(str(e), "error")
+        return redirect(url_for("index"))
+
     return render_template("movie.html", movie=movie)
 
 
@@ -95,9 +109,16 @@ def add_favorite():
         return redirect(url_for("auth.login"))
 
     imdb_id = request.form.get("imdb_id", "").strip()
-    movie = library.search_by_id(imdb_id)
-    if not movie:
-        flash(library.last_error or "Movie not found.", "error")
+    try:
+        movie = library.search_by_id(imdb_id)
+    except requests.exceptions.Timeout:
+        flash("The movie service took too long to respond.", "error")
+        return redirect(url_for("index"))
+    except requests.exceptions.RequestException:
+        flash("Could not connect to the movie service.", "error")
+        return redirect(url_for("index"))
+    except ValueError as e:
+        flash(str(e), "error")
         return redirect(url_for("index"))
 
     if library.add_to_favorites(session["user_id"], movie):
