@@ -40,9 +40,6 @@ def validate_registration(username, email, password, confirm_password):
 
 @auth_bp.route("/register", methods=["GET", "POST"])
 def register():
-    if "user_id" in session:
-        return redirect(url_for("index"))
-
     errors = {}
 
     if request.method == "POST":
@@ -73,39 +70,28 @@ def register():
 
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
-    if "user_id" in session:
-        return redirect(url_for("index"))
-
-    errors = {}
-
     if request.method == "POST":
         identifier = request.form.get("identifier", "").strip()
         password = request.form.get("password", "")
 
-        if not identifier:
-            errors["identifier"] = "Enter your username or email."
-        if not password:
-            errors["password"] = "Enter your password."
+        query = select(users).where(
+            or_(users.c.username == identifier, users.c.email == identifier.lower())
+        )
+        with engine.connect() as conn:
+            user = conn.execute(query).mappings().first()
 
-        if not errors:
-            query = select(users).where(
-                or_(users.c.username == identifier, users.c.email == identifier.lower())
-            )
-            with engine.connect() as conn:
-                user = conn.execute(query).mappings().first()
+        if user and check_password_hash(user["password_hash"], password):
+            session.clear()
+            session["user_id"] = user["id"]
+            session["username"] = user["username"]
+            flash(f"Welcome back, {user['username']}!", "success")
+            return redirect(url_for("index"))
 
-            if user and check_password_hash(user["password_hash"], password):
-                session.clear()
-                session["user_id"] = user["id"]
-                session["username"] = user["username"]
-                flash(f"Welcome back, {user['username']}!", "success")
-                return redirect(url_for("index"))
+        # The same message for a wrong name and a wrong password,
+        # so nobody can find out which accounts exist.
+        flash("Wrong username, email or password.", "error")
 
-            # The same message for a wrong name and a wrong password,
-            # so nobody can find out which accounts exist.
-            flash("Wrong username, email or password.", "error")
-
-    return render_template("login.html", errors=errors)
+    return render_template("login.html")
 
 
 @auth_bp.route("/logout", methods=["POST"])

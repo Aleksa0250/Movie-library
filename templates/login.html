@@ -11,13 +11,11 @@
     <div class="field">
       <label for="identifier">Username or email</label>
       <input id="identifier" name="identifier" type="text" value="{{ request.form.identifier }}" required>
-      {% if errors.identifier %}<p class="field-error">{{ errors.identifier }}</p>{% endif %}
     </div>
 
     <div class="field">
       <label for="password">Password</label>
       <input id="password" name="password" type="password" required>
-      {% if errors.password %}<p class="field-error">{{ errors.password }}</p>{% endif %}
     </div>
 
     <button type="submit" class="btn btn-primary">Log in</button>

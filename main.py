@@ -69,5 +69,5 @@ class MovieLibrary:
                 )
                 with engine.begin() as conn:
                     conn.execute(query)
-                return movie
-        return None
+                return True
+        return False

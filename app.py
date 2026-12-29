@@ -2,7 +2,7 @@ import os
 
 import requests
 from flask import Flask, flash, redirect, render_template, request, session, url_for
-from flask_wtf.csrf import CSRFError, CSRFProtect
+from flask_wtf.csrf import CSRFProtect
 
 from auth import auth_bp
 from main import MovieLibrary
@@ -10,11 +10,6 @@ from main import MovieLibrary
 app = Flask(__name__)
 
 app.secret_key = os.getenv("FLASK_SECRET_KEY") or os.urandom(24).hex()
-
-
-app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-app.config["SESSION_COOKIE_SECURE"] = os.getenv("RENDER") == "true"
-
 
 CSRFProtect(app)
 
@@ -62,8 +57,6 @@ def search():
             movie = library.search_by_title(query)
         else:
             movies = library.search_by_keyword(query)
-    except requests.exceptions.Timeout:
-        error = "The movie service took too long to respond."
     except requests.exceptions.RequestException:
         error = "Could not connect to the movie service."
     except ValueError as e:
@@ -78,9 +71,6 @@ def search():
 def movie_detail(imdb_id):
     try:
         movie = library.search_by_id(imdb_id)
-    except requests.exceptions.Timeout:
-        flash("The movie service took too long to respond.", "error")
-        return redirect(url_for("index"))
     except requests.exceptions.RequestException:
         flash("Could not connect to the movie service.", "error")
         return redirect(url_for("index"))
@@ -111,9 +101,6 @@ def add_favorite():
     imdb_id = request.form.get("imdb_id", "").strip()
     try:
         movie = library.search_by_id(imdb_id)
-    except requests.exceptions.Timeout:
-        flash("The movie service took too long to respond.", "error")
-        return redirect(url_for("index"))
     except requests.exceptions.RequestException:
         flash("Could not connect to the movie service.", "error")
         return redirect(url_for("index"))
@@ -137,28 +124,10 @@ def remove_favorite():
     imdb_id = request.form.get("imdb_id", "").strip()
     removed = library.remove_by_id(session["user_id"], imdb_id)
     if removed:
-        flash(f"Removed “{removed['title']}” from favorites.", "success")
+        flash("Movie removed from favorites.", "success")
     else:
         flash("That movie is not in your favorites.", "error")
     return redirect(url_for("favorites_page"))
-
-
-@app.errorhandler(CSRFError)
-def csrf_error(error):
-    return render_template(
-        "error.html",
-        title="This form has expired",
-        message="Go back, refresh the page and try again.",
-    ), 400
-
-
-@app.errorhandler(404)
-def not_found(error):
-    return render_template(
-        "error.html",
-        title="Page not found",
-        message="The address may be mistyped, or the page no longer exists.",
-    ), 404
 
 
 if __name__ == "__main__":
