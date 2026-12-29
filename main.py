@@ -22,8 +22,11 @@ class MovieLibrary:
             return conn.execute(query).mappings().all()
 
     def send_api_request(self, params):
-        response = requests.get(BASE_URL, params=params, timeout=10)
-        data = response.json()
+        try:
+            response = requests.get(BASE_URL, params=params, timeout=10)
+            data = response.json()
+        except requests.exceptions.RequestException:
+            raise ValueError("Could not connect to the movie service.")
 
         if data.get("Response") == "False":
             raise ValueError(data.get("Error", "Movie not found."))

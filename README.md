@@ -1,118 +1,90 @@
-# Movie Library (Filmoteka)
+# Movie Library
 
-A movie search app built with Python and Flask. Anyone can search for movies
-through the [OMDb API](https://www.omdbapi.com/). Registered users also get a
-personal collection of favorites that only they can see.
+A web app for searching movies and keeping a personal list of favorites. It is
+built with Flask and gets its movie data from the [OMDb API](https://www.omdbapi.com/).
+
+Anyone can search. Creating an account lets you save movies to a list that only
+you can see.
+
+![Home page](screenshots/home.png)
+
+| Search results | Movie page |
+| --- | --- |
+| ![Search results](screenshots/results.png) | ![Movie page](screenshots/movie.png) |
 
 ## Features
 
-- Search by keyword or exact title, without an account
-- Movie page with poster, genres, plot, director, actors and IMDb rating
-- Registration, login (with username or email) and logout
-- Personal favorites, sorted by IMDb rating, without duplicates
-- Clear messages when OMDb is unavailable or nothing is found
-- Responsive design for desktop and mobile
+- Search by keyword or by exact title
+- Movie page with poster, plot, genres, director, actors and IMDb rating
+- Registration, login with username or email, and logout
+- Personal favorites sorted by IMDb rating
+- Works on desktop and mobile
 
-### Security
+## Built with
 
-- Passwords are stored only as hashes (Werkzeug)
-- Every form that changes data is protected against CSRF (Flask-WTF)
-- Favorites are always loaded for the logged-in user, never by a user ID sent
-  from the browser
-- API keys, the secret key and the database URL come from environment variables
+- Python and Flask
+- SQLAlchemy Core with MySQL (PostgreSQL also works)
+- Flask-WTF for CSRF protection
+- HTML (Jinja) and plain CSS
 
-## Tech stack
-
-Python 3.11+, Flask (with a Blueprint and sessions), SQLAlchemy Core, Flask-WTF
-(CSRF protection only).
-MySQL is used locally and PostgreSQL in production.
-
-## Installation
+## Running it locally
 
 You need Python 3.11 or newer, MySQL 8 and a free
 [OMDb API key](https://www.omdbapi.com/apikey.aspx).
 
-```bash
-git clone https://github.com/Aleksa0250/Movie-library.git
-cd Movie-library
+1. Clone the project and install the packages:
 
-python -m venv .venv
-.venv\Scripts\activate          # macOS/Linux: source .venv/bin/activate
+   ```bash
+   git clone https://github.com/Aleksa0250/Movie-library.git
+   cd Movie-library
+   python -m venv .venv
+   .venv\Scripts\activate          # macOS/Linux: source .venv/bin/activate
+   pip install -r requirements.txt
+   ```
 
-pip install -r requirements.txt
-```
+2. Create the database by running `schema.sql` in MySQL.
 
-Copy `.env.example` to `.env` and fill in your values. Run `schema.sql` in MySQL
-Workbench to create the database, then start the app. It creates the tables by
-itself:
+3. Copy `.env.example` to `.env` and fill in your values:
 
-```bash
-python app.py
-```
+   | Variable | Description |
+   | --- | --- |
+   | `OMDB_API_KEY` | Your OMDb API key |
+   | `FLASK_SECRET_KEY` | A long random string that signs login sessions |
+   | `DATABASE_URL` | For example `mysql+mysqlconnector://USER:PASSWORD@localhost/filmoteka` |
 
-Open <http://127.0.0.1:5000> in your browser.
+4. Start the app and open <http://127.0.0.1:5000>. The tables are created on the
+   first run.
 
-## Environment variables
-
-| Variable | Description |
-| --- | --- |
-| `OMDB_API_KEY` | Your OMDb API key |
-| `FLASK_SECRET_KEY` | Signs login sessions. Without it, a random key is created on each start and everyone is logged out |
-| `DATABASE_URL` | Database address, for example `mysql+mysqlconnector://USER:PASSWORD@localhost/filmoteka` |
-
-If the password contains special characters such as `@`, write them URL-encoded
-(`@` becomes `%40`).
-
-Generate a secret key with:
-
-```bash
-python -c "import secrets; print(secrets.token_hex(32))"
-```
-
-## Database
-
-There are two tables, `users` and `favorites`, defined in `database.py` with
-SQLAlchemy Core. The database itself allows each movie only once per user.
-
-The app creates the tables that do not exist yet when it starts. It never deletes
-or changes existing tables. There are no migrations, so a change to an existing
-table has to be applied by hand (`ALTER TABLE`).
-
-## Deployment (Render + Neon)
-
-Render has no free MySQL, so production uses PostgreSQL. Free Render PostgreSQL
-databases expire after 30 days. The free [Neon](https://neon.com) plan has no expiry date and needs no credit card.
-
-1. Create a free Neon project and copy its connection string (the direct one,
-   without `-pooler` in the host name).
-2. In the Render service, open **Environment** and set `OMDB_API_KEY`,
-   `FLASK_SECRET_KEY` and `DATABASE_URL`. The address must start with
-   `postgresql+psycopg://` instead of `postgresql://`.
-3. Set the commands:
-   - Build command: `pip install -r requirements.txt`
-   - Start command: `gunicorn app:app`
-4. Deploy.
-
-Set all three variables before deploying.
+   ```bash
+   python app.py
+   ```
 
 ## Project structure
 
 ```
-app.py                Flask app, search, movie page and favorites routes
-main.py               MovieLibrary class: OMDb requests and favorites
-auth.py               register, login and logout routes
-database.py           connection and tables
-schema.sql            creates the MySQL database
-templates/            HTML templates
-static/               stylesheet
-INTERVIEW_GUIDE.md    explanation of the code (in Serbian)
+app.py          routes for search, movie pages and favorites
+auth.py         registration, login and logout
+main.py         MovieLibrary class: OMDb requests and favorites
+database.py     database connection and tables
+schema.sql      creates the MySQL database
+templates/      HTML pages
+static/         stylesheet
 ```
 
-## Known limitations
+## How it works
 
-- Keyword search shows only the first 10 results from OMDb.
-- The free OMDb plan has a daily request limit.
-- There is no password reset, email verification or login rate limiting yet.
+- Passwords are stored as hashes, never as plain text.
+- The user ID always comes from the session, so nobody can open or change
+  another user's favorites.
+- When a movie is saved, its details are loaded from OMDb again instead of being
+  taken from the submitted form.
+- A unique constraint in the database stops the same movie from being saved twice.
+
+## Possible improvements
+
+- Automated tests
+- Password reset and a limit on login attempts
+- More than 10 results per keyword search
 
 ## Credits
 

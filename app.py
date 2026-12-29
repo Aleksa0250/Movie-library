@@ -1,6 +1,5 @@
 import os
 
-import requests
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 from flask_wtf.csrf import CSRFProtect
 
@@ -48,32 +47,23 @@ def search():
         flash("Enter a title or keyword to search.", "error")
         return redirect(url_for("index"))
 
-    movie = None
-    movies = []
-    error = None
-
     try:
         if mode == "title":
             movie = library.search_by_title(query)
         else:
             movies = library.search_by_keyword(query)
-    except requests.exceptions.RequestException:
-        error = "Could not connect to the movie service."
     except ValueError as e:
-        error = str(e)
+        return render_template("results.html", query=query, error=str(e))
 
-    if movie:
+    if mode == "title":
         return render_template("movie.html", movie=movie)
-    return render_template("results.html", query=query, movies=movies, error=error)
+    return render_template("results.html", query=query, movies=movies)
 
 
 @app.get("/movie/<imdb_id>")
 def movie_detail(imdb_id):
     try:
         movie = library.search_by_id(imdb_id)
-    except requests.exceptions.RequestException:
-        flash("Could not connect to the movie service.", "error")
-        return redirect(url_for("index"))
     except ValueError as e:
         flash(str(e), "error")
         return redirect(url_for("index"))
@@ -101,9 +91,6 @@ def add_favorite():
     imdb_id = request.form.get("imdb_id", "").strip()
     try:
         movie = library.search_by_id(imdb_id)
-    except requests.exceptions.RequestException:
-        flash("Could not connect to the movie service.", "error")
-        return redirect(url_for("index"))
     except ValueError as e:
         flash(str(e), "error")
         return redirect(url_for("index"))
@@ -122,8 +109,7 @@ def remove_favorite():
         return redirect(url_for("auth.login"))
 
     imdb_id = request.form.get("imdb_id", "").strip()
-    removed = library.remove_by_id(session["user_id"], imdb_id)
-    if removed:
+    if library.remove_by_id(session["user_id"], imdb_id):
         flash("Movie removed from favorites.", "success")
     else:
         flash("That movie is not in your favorites.", "error")

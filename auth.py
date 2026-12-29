@@ -11,7 +11,7 @@ auth_bp = Blueprint("auth", __name__)
 def validate_registration(username, email, password, confirm_password):
     errors = {}
 
-    if len(username) < 3 or len(username) > 30:
+    if not 3 <= len(username) <= 30:
         errors["username"] = "Username must be 3 to 30 characters long."
     for character in username:
         if not character.isalnum() and character not in "_.-":
@@ -20,7 +20,7 @@ def validate_registration(username, email, password, confirm_password):
     if "@" not in email or "." not in email or " " in email or len(email) > 254:
         errors["email"] = "Enter a valid email address."
 
-    if len(password) < 8 or len(password) > 128:
+    if not 8 <= len(password) <= 128:
         errors["password"] = "Password must be 8 to 128 characters long."
 
     if password != confirm_password:
@@ -28,11 +28,11 @@ def validate_registration(username, email, password, confirm_password):
 
     with engine.connect() as conn:
         query = select(users).where(users.c.username == username)
-        if conn.execute(query).mappings().first():
+        if conn.execute(query).first():
             errors["username"] = "That username is already taken."
 
         query = select(users).where(users.c.email == email)
-        if conn.execute(query).mappings().first():
+        if conn.execute(query).first():
             errors["email"] = "An account with that email already exists."
 
     return errors
@@ -40,58 +40,58 @@ def validate_registration(username, email, password, confirm_password):
 
 @auth_bp.route("/register", methods=["GET", "POST"])
 def register():
-    errors = {}
+    if request.method != "POST":
+        return render_template("register.html", errors={})
 
-    if request.method == "POST":
-        username = request.form.get("username", "").strip()
-        email = request.form.get("email", "").strip().lower()
-        password = request.form.get("password", "")
-        confirm_password = request.form.get("confirm_password", "")
+    username = request.form.get("username", "").strip()
+    email = request.form.get("email", "").strip().lower()
+    password = request.form.get("password", "")
+    confirm_password = request.form.get("confirm_password", "")
 
-        errors = validate_registration(username, email, password, confirm_password)
+    errors = validate_registration(username, email, password, confirm_password)
+    if errors:
+        return render_template("register.html", errors=errors)
 
-        if not errors:
-            query = insert(users).values(
-                username=username,
-                email=email,
-                password_hash=generate_password_hash(password),
-            )
-            with engine.begin() as conn:
-                result = conn.execute(query)
+    query = insert(users).values(
+        username=username,
+        email=email,
+        password_hash=generate_password_hash(password),
+    )
+    with engine.begin() as conn:
+        result = conn.execute(query)
 
-            session.clear()
-            session["user_id"] = result.inserted_primary_key[0]
-            session["username"] = username
-            flash(f"Welcome, {username}! Your account is ready.", "success")
-            return redirect(url_for("index"))
-
-    return render_template("register.html", errors=errors)
+    session.clear()
+    session["user_id"] = result.inserted_primary_key[0]
+    session["username"] = username
+    flash(f"Welcome, {username}! Your account is ready.", "success")
+    return redirect(url_for("index"))
 
 
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
-    if request.method == "POST":
-        identifier = request.form.get("identifier", "").strip()
-        password = request.form.get("password", "")
+    if request.method != "POST":
+        return render_template("login.html")
 
-        query = select(users).where(
-            or_(users.c.username == identifier, users.c.email == identifier.lower())
-        )
-        with engine.connect() as conn:
-            user = conn.execute(query).mappings().first()
+    identifier = request.form.get("identifier", "").strip()
+    password = request.form.get("password", "")
 
-        if user and check_password_hash(user["password_hash"], password):
-            session.clear()
-            session["user_id"] = user["id"]
-            session["username"] = user["username"]
-            flash(f"Welcome back, {user['username']}!", "success")
-            return redirect(url_for("index"))
+    query = select(users).where(
+        or_(users.c.username == identifier, users.c.email == identifier.lower())
+    )
+    with engine.connect() as conn:
+        user = conn.execute(query).mappings().first()
 
-        # The same message for a wrong name and a wrong password,
-        # so nobody can find out which accounts exist.
+    # The same message for a wrong name and a wrong password,
+    # so nobody can find out which accounts exist.
+    if not user or not check_password_hash(user["password_hash"], password):
         flash("Wrong username, email or password.", "error")
+        return render_template("login.html")
 
-    return render_template("login.html")
+    session.clear()
+    session["user_id"] = user["id"]
+    session["username"] = user["username"]
+    flash(f"Welcome back, {user['username']}!", "success")
+    return redirect(url_for("index"))
 
 
 @auth_bp.route("/logout", methods=["POST"])
