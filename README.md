@@ -6,6 +6,10 @@ built with Flask and gets its movie data from the [OMDb API](https://www.omdbapi
 Anyone can search. Creating an account lets you save movies to a list that only
 you can see.
 
+Live demo: https://movie-library-66i5.onrender.com
+
+The demo runs on a free plan, so the first page can take about a minute to load.
+
 ![Home page](screenshots/home.png)
 
 | Search results | Movie page |
